@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animacy Scenarios</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+
+        .scenario {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .scenario h2 {
+            margin-bottom: 15px;
+            color: #555;
+            font-size: 18px;
+        }
+
+        .animation-canvas {
+            width: 100%;
+            height: 400px;
+            background-color: #fafafa;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .square {
+            width: 30px;
+            height: 30px;
+            position: absolute;
+            border-radius: 3px;
+        }
+
+        .square-a {
+            background-color: #3498db;
+        }
+
+        .square-b {
+            background-color: #e74c3c;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            background-color: #2ecc71;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #27ae60;
+        }
+
+        button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        .description {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #555;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Animacy Study: Two Animation Scenarios</h1>
+
+        <!-- Scenario 1 -->
+        <div class="scenario">
+            <h2>Scenario 1: Linear Transfer</h2>
+            <div class="description">
+                Two squares are separated by several inches. Square A (blue) moves in a straight line until it reaches Square B (red), 
+                at which point A stops and B starts moving along the same trajectory.
+            </div>
+            <div id="canvas1" class="animation-canvas">
+                <div id="squareA1" class="square square-a"></div>
+                <div id="squareB1" class="square square-b"></div>
+            </div>
+            <div class="controls">
+                <button id="startBtn1">Start Animation</button>
+                <button id="resetBtn1">Reset</button>
+            </div>
+        </div>
+
+        <!-- Scenario 2 -->
+        <div class="scenario">
+            <h2>Scenario 2: Chase and Escape</h2>
+            <div class="description">
+                Two squares start separated. Square A (blue) moves towards Square B (red). When A gets close, B quickly escapes 
+                in a random direction and stops several inches away. A continuously adjusts its path to follow B's position. 
+                This pattern repeats several times.
+            </div>
+            <div id="canvas2" class="animation-canvas">
+                <div id="squareA2" class="square square-a"></div>
+                <div id="squareB2" class="square square-b"></div>
+            </div>
+            <div class="controls">
+                <button id="startBtn2">Start Animation</button>
+                <button id="resetBtn2">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Scenario 1: Linear Transfer
+        class Scenario1 {
+            constructor() {
+                this.canvas = document.getElementById('canvas1');
+                this.squareA = document.getElementById('squareA1');
+                this.squareB = document.getElementById('squareB1');
+                this.startBtn = document.getElementById('startBtn1');
+                this.resetBtn = document.getElementById('resetBtn1');
+                
+                this.animationFrame = null;
+                this.isRunning = false;
+                
+                this.startBtn.addEventListener('click', () => this.start());
+                this.resetBtn.addEventListener('click', () => this.reset());
+                
+                this.reset();
+            }
+
+            reset() {
+                if (this.animationFrame) {
+                    cancelAnimationFrame(this.animationFrame);
+                }
+                this.isRunning = false;
+                
+                const canvasWidth = this.canvas.offsetWidth;
+                const canvasHeight = this.canvas.offsetHeight;
+                
+                // Position A on the left
+                this.posA = { x: 50, y: canvasHeight / 2 - 15 };
+                // Position B on the right (several inches = ~200px away)
+                this.posB = { x: canvasWidth - 250, y: canvasHeight / 2 - 15 };
+                
+                this.squareA.style.left = this.posA.x + 'px';
+                this.squareA.style.top = this.posA.y + 'px';
+                this.squareB.style.left = this.posB.x + 'px';
+                this.squareB.style.top = this.posB.y + 'px';
+                
+                this.phase = 'A'; // 'A' moving, then 'B' moving
+                this.speed = 2;
+                
+                this.startBtn.disabled = false;
+            }
+
+            start() {
+                if (this.isRunning) return;
+                this.isRunning = true;
+                this.startBtn.disabled = true;
+                this.animate();
+            }
+
+            animate() {
+                if (!this.isRunning) return;
+
+                const canvasWidth = this.canvas.offsetWidth;
+
+                if (this.phase === 'A') {
+                    // Move A towards B
+                    this.posA.x += this.speed;
+                    this.squareA.style.left = this.posA.x + 'px';
+                    
+                    // Check if A reached B
+                    if (this.posA.x >= this.posB.x - 5) {
+                        this.phase = 'B';
+                    }
+                } else if (this.phase === 'B') {
+                    // Move B in the same direction
+                    this.posB.x += this.speed;
+                    this.squareB.style.left = this.posB.x + 'px';
+                    
+                    // When B goes off screen, reset both squares to start over
+                    if (this.posB.x >= canvasWidth + 30) {
+                        // Reset A to the left
+                        this.posA.x = 50;
+                        this.squareA.style.left = this.posA.x + 'px';
+                        
+                        // Reset B to middle-ish position
+                        this.posB.x = canvasWidth / 2;
+                        this.squareB.style.left = this.posB.x + 'px';
+                        
+                        // Start over with A moving
+                        this.phase = 'A';
+                    }
+                }
+
+                this.animationFrame = requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Scenario 2: Chase and Escape
+        class Scenario2 {
+            constructor() {
+                this.canvas = document.getElementById('canvas2');
+                this.squareA = document.getElementById('squareA2');
+                this.squareB = document.getElementById('squareB2');
+                this.startBtn = document.getElementById('startBtn2');
+                this.resetBtn = document.getElementById('resetBtn2');
+                
+                this.animationFrame = null;
+                this.isRunning = false;
+                
+                this.startBtn.addEventListener('click', () => this.start());
+                this.resetBtn.addEventListener('click', () => this.reset());
+                
+                this.reset();
+            }
+
+            reset() {
+                if (this.animationFrame) {
+                    cancelAnimationFrame(this.animationFrame);
+                }
+                this.isRunning = false;
+                
+                const canvasWidth = this.canvas.offsetWidth;
+                const canvasHeight = this.canvas.offsetHeight;
+                
+                // Initial positions
+                this.posA = { x: 50, y: canvasHeight / 2 - 15 };
+                this.posB = { x: canvasWidth / 2, y: canvasHeight / 2 - 15 };
+                
+                this.squareA.style.left = this.posA.x + 'px';
+                this.squareA.style.top = this.posA.y + 'px';
+                this.squareB.style.left = this.posB.x + 'px';
+                this.squareB.style.top = this.posB.y + 'px';
+                
+                this.speedA = 1.5; // A moves slower
+                this.speedB = 8; // B escapes quickly
+                this.escapeDistance = 200; // Several inches
+                this.triggerDistance = 60; // Distance at which B starts escaping
+                
+                this.bIsEscaping = false;
+                this.bTargetPos = null;
+                this.escapeCount = 0;
+                this.maxEscapes = 4;
+                
+                this.startBtn.disabled = false;
+            }
+
+            start() {
+                if (this.isRunning) return;
+                this.isRunning = true;
+                this.startBtn.disabled = true;
+                this.animate();
+            }
+
+            getDistance(pos1, pos2) {
+                const dx = pos2.x - pos1.x;
+                const dy = pos2.y - pos1.y;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+
+            animate() {
+                if (!this.isRunning) return;
+
+                const canvasWidth = this.canvas.offsetWidth;
+                const canvasHeight = this.canvas.offsetHeight;
+
+                // Always move A towards B
+                const dx = this.posB.x - this.posA.x;
+                const dy = this.posB.y - this.posA.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist > 5) {
+                    this.posA.x += (dx / dist) * this.speedA;
+                    this.posA.y += (dy / dist) * this.speedA;
+                    this.squareA.style.left = this.posA.x + 'px';
+                    this.squareA.style.top = this.posA.y + 'px';
+                }
+
+                // Check if B should start escaping
+                const currentDist = this.getDistance(this.posA, this.posB);
+                
+                if (!this.bIsEscaping && currentDist < this.triggerDistance) {
+                    // B starts escaping
+                    this.bIsEscaping = true;
+                    
+                    // Calculate random escape direction
+                    let angle = Math.random() * Math.PI * 2;
+                    let targetX = this.posB.x + Math.cos(angle) * this.escapeDistance;
+                    let targetY = this.posB.y + Math.sin(angle) * this.escapeDistance;
+                    
+                    // Keep within bounds
+                    targetX = Math.max(30, Math.min(canvasWidth - 60, targetX));
+                    targetY = Math.max(30, Math.min(canvasHeight - 60, targetY));
+                    
+                    this.bTargetPos = { x: targetX, y: targetY };
+                    this.escapeCount++;
+                }
+
+                // Move B if escaping
+                if (this.bIsEscaping && this.bTargetPos) {
+                    const bDx = this.bTargetPos.x - this.posB.x;
+                    const bDy = this.bTargetPos.y - this.posB.y;
+                    const bDist = Math.sqrt(bDx * bDx + bDy * bDy);
+                    
+                    if (bDist > 5) {
+                        this.posB.x += (bDx / bDist) * this.speedB;
+                        this.posB.y += (bDy / bDist) * this.speedB;
+                        this.squareB.style.left = this.posB.x + 'px';
+                        this.squareB.style.top = this.posB.y + 'px';
+                    } else {
+                        // B reached target, stop escaping
+                        this.bIsEscaping = false;
+                        this.bTargetPos = null;
+                    }
+                }
+
+                this.animationFrame = requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Initialize both scenarios
+        const scenario1 = new Scenario1();
+        const scenario2 = new Scenario2();
+    </script>
+</body>
+</html>

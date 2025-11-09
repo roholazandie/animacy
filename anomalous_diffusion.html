@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anomalous Diffusion Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            padding: 20px;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            font-size: 42px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            text-shadow: 0 0 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 30px;
+            font-size: 16px;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .main-controls {
+            background: rgba(20, 20, 30, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-row {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .control-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-group input[type="range"] {
+            width: 150px;
+            cursor: pointer;
+        }
+
+        .control-group span {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+            font-weight: 500;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .diffusion-panel {
+            background: rgba(20, 20, 30, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .diffusion-panel:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .panel-header {
+            margin-bottom: 15px;
+        }
+
+        .panel-header h2 {
+            font-size: 18px;
+            color: rgba(255, 255, 255, 0.95);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .panel-header .description {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            line-height: 1.6;
+        }
+
+        .panel-header .formula {
+            font-size: 11px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-style: italic;
+            margin-top: 8px;
+            font-family: 'Courier New', monospace;
+            font-weight: 600;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            background: radial-gradient(ellipse at center, rgba(10, 10, 20, 0.8) 0%, rgba(5, 5, 10, 0.95) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 15px;
+            box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .particle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 11px;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-label {
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 10px;
+        }
+
+        .stat-value {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .msd-chart {
+            background: rgba(20, 20, 30, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .msd-chart h2 {
+            color: rgba(255, 255, 255, 0.95);
+            font-weight: 700;
+        }
+
+        .chart-canvas {
+            width: 100%;
+            height: 350px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: radial-gradient(ellipse at center, rgba(10, 10, 20, 0.8) 0%, rgba(5, 5, 10, 0.95) 100%);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 500;
+        }
+
+        .legend-color {
+            width: 24px;
+            height: 4px;
+            border-radius: 2px;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Anomalous Diffusion Visualization</h1>
+        <p class="subtitle">Comparing Normal, Sub-, and Superdiffusion | MSD ∝ t<sup>α</sup></p>
+
+        <div class="main-controls">
+            <div class="control-row">
+                <button class="btn-primary" id="startBtn">Start Simulation</button>
+                <button class="btn-secondary" id="resetBtn">Reset</button>
+                <button class="btn-secondary" id="clearTrailsBtn">Clear Trails</button>
+                
+                <div class="control-group">
+                    <label>Number of Particles</label>
+                    <input type="range" id="numParticles" min="10" max="200" value="50">
+                    <span id="numParticlesValue">50</span>
+                </div>
+
+                <div class="control-group">
+                    <label>Animation Speed</label>
+                    <input type="range" id="animSpeed" min="1" max="10" value="5">
+                    <span id="animSpeedValue">5x</span>
+                </div>
+                
+                <div class="control-group">
+                    <label>Trail Intensity</label>
+                    <input type="range" id="trailIntensity" min="1" max="10" value="5">
+                    <span id="trailIntensityValue">5</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- CTRW Subdiffusion -->
+            <div class="diffusion-panel">
+                <div class="panel-header">
+                    <h2>CTRW Subdiffusion (α = 0.6)</h2>
+                    <div class="description">
+                        Heavy-tailed waiting times between jumps. Particle gets trapped, leading to slower spreading.
+                    </div>
+                    <div class="formula">MSD ∝ t^0.6 | ψ(τ) ~ τ^(-1.6)</div>
+                </div>
+                <div class="canvas-container" id="ctrw-canvas">
+                    <canvas id="ctrw-trail"></canvas>
+                </div>
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-label">MSD</div>
+                        <div class="stat-value" id="ctrw-msd">0.00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Mean |r|</div>
+                        <div class="stat-value" id="ctrw-mean">0.00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Time</div>
+                        <div class="stat-value" id="ctrw-time">0.0s</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Normal Diffusion -->
+            <div class="diffusion-panel">
+                <div class="panel-header">
+                    <h2>Normal Diffusion (α = 1.0)</h2>
+                    <div class="description">
+                        Standard Brownian motion with Gaussian steps and constant rate.
+                    </div>
+                    <div class="formula">MSD ∝ t | Regular random walk</div>
+                </div>
+                <div class="canvas-container" id="normal-canvas">
+                    <canvas id="normal-trail"></canvas>
+                </div>
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-label">MSD</div>
+                        <div class="stat-value" id="normal-msd">0.00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Mean |r|</div>
+                        <div class="stat-value" id="normal-mean">0.00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Time</div>
+                        <div class="stat-value" id="normal-time">0.0s</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lévy Flight Superdiffusion -->
+            <div class="diffusion-panel">
+                <div class="panel-header">
+                    <h2>Lévy Flight Superdiffusion (α = 1.6)</h2>
+                    <div class="description">
+                        Heavy-tailed jump lengths. Occasional long jumps lead to faster spreading.
+                    </div>
+                    <div class="formula">MSD ∝ t^1.6 | p(η) ~ |η|^(-2.6)</div>
+                </div>
+                <div class="canvas-container" id="levy-canvas">
+                    <canvas id="levy-trail"></canvas>
+                </div>
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-label">MSD</div>
+                        <div class="stat-value" id="levy-msd">0.00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Mean |r|</div>
+                        <div class="stat-value" id="levy-mean">0.00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Time</div>
+                        <div class="stat-value" id="levy-time">0.0s</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MSD Chart -->
+        <div class="msd-chart">
+            <h2 style="margin-bottom: 15px; color: #333;">Mean Squared Displacement (Log-Log Plot)</h2>
+            <canvas id="msd-chart" class="chart-canvas"></canvas>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e74c3c;"></div>
+                    <span>CTRW Subdiffusion (α=0.6)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #3498db;"></div>
+                    <span>Normal Diffusion (α=1.0)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #2ecc71;"></div>
+                    <span>Lévy Flight (α=1.6)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Utility: Pareto distribution sampler
+        function samplePareto(alpha, scale = 1.0) {
+            const u = Math.random();
+            return scale / Math.pow(u, 1.0 / alpha);
+        }
+
+        // Utility: Lévy stable distribution (approximation using Chambers-Mallows-Stuck)
+        function sampleLevy(alpha, beta = 0.0, scale = 1.0) {
+            const u = (Math.random() - 0.5) * Math.PI;
+            const w = -Math.log(Math.random());
+            
+            if (Math.abs(alpha - 1.0) > 1e-8) {
+                const t = beta * Math.tan(Math.PI * alpha / 2);
+                const s = Math.pow(1 + t * t, 1 / (2 * alpha));
+                const B = Math.atan(t) / alpha;
+                return scale * s * Math.sin(alpha * (u + B)) / Math.pow(Math.cos(u), 1 / alpha) *
+                       Math.pow(Math.cos(u - alpha * (u + B)) / w, (1 - alpha) / alpha);
+            } else {
+                return scale * ((Math.PI / 2 + beta * u) * Math.tan(u) - beta * Math.log((Math.PI / 2 * w * Math.cos(u)) / (Math.PI / 2 + beta * u)));
+            }
+        }
+
+        // Main Simulation Class
+        class AnomalousDiffusion {
+            constructor() {
+                this.isRunning = false;
+                this.particles = [];
+                this.time = 0;
+                this.msdHistory = { ctrw: [], normal: [], levy: [] };
+                this.timeHistory = [];
+                
+                this.setupCanvases();
+                this.setupControls();
+                this.setupMSDChart();
+                this.reset();
+            }
+
+            setupCanvases() {
+                this.canvases = {
+                    ctrw: {
+                        container: document.getElementById('ctrw-canvas'),
+                        trail: document.getElementById('ctrw-trail'),
+                        ctx: document.getElementById('ctrw-trail').getContext('2d'),
+                        color: '#e74c3c'
+                    },
+                    normal: {
+                        container: document.getElementById('normal-canvas'),
+                        trail: document.getElementById('normal-trail'),
+                        ctx: document.getElementById('normal-trail').getContext('2d'),
+                        color: '#3498db'
+                    },
+                    levy: {
+                        container: document.getElementById('levy-canvas'),
+                        trail: document.getElementById('levy-trail'),
+                        ctx: document.getElementById('levy-trail').getContext('2d'),
+                        color: '#2ecc71'
+                    }
+                };
+
+                // Set canvas sizes
+                Object.values(this.canvases).forEach(canvas => {
+                    const container = canvas.container;
+                    canvas.trail.width = container.offsetWidth;
+                    canvas.trail.height = container.offsetHeight;
+                    canvas.width = container.offsetWidth;
+                    canvas.height = container.offsetHeight;
+                });
+
+                this.msdCanvas = document.getElementById('msd-chart');
+                this.msdCtx = this.msdCanvas.getContext('2d');
+                this.msdCanvas.width = this.msdCanvas.offsetWidth;
+                this.msdCanvas.height = this.msdCanvas.offsetHeight;
+            }
+
+            setupControls() {
+                document.getElementById('startBtn').addEventListener('click', () => this.toggle());
+                document.getElementById('resetBtn').addEventListener('click', () => this.reset());
+                document.getElementById('clearTrailsBtn').addEventListener('click', () => this.clearTrails());
+                
+                const numParticlesInput = document.getElementById('numParticles');
+                numParticlesInput.addEventListener('input', (e) => {
+                    document.getElementById('numParticlesValue').textContent = e.target.value;
+                    if (!this.isRunning) this.reset();
+                });
+
+                const speedInput = document.getElementById('animSpeed');
+                speedInput.addEventListener('input', (e) => {
+                    document.getElementById('animSpeedValue').textContent = e.target.value + 'x';
+                });
+                
+                const trailInput = document.getElementById('trailIntensity');
+                trailInput.addEventListener('input', (e) => {
+                    document.getElementById('trailIntensityValue').textContent = e.target.value;
+                    this.trailIntensity = parseFloat(e.target.value);
+                });
+                
+                this.trailIntensity = 5;
+            }
+
+            setupMSDChart() {
+                this.msdCtx.fillStyle = 'rgba(10, 10, 20, 0.95)';
+                this.msdCtx.fillRect(0, 0, this.msdCanvas.width, this.msdCanvas.height);
+            }
+
+            reset() {
+                this.isRunning = false;
+                document.getElementById('startBtn').textContent = 'Start Simulation';
+                
+                this.time = 0;
+                this.msdHistory = { ctrw: [], normal: [], levy: [] };
+                this.timeHistory = [];
+                
+                const numParticles = parseInt(document.getElementById('numParticles').value);
+                
+                this.particles = {
+                    ctrw: [],
+                    normal: [],
+                    levy: []
+                };
+
+                Object.keys(this.particles).forEach(type => {
+                    for (let i = 0; i < numParticles; i++) {
+                        this.particles[type].push({
+                            x: this.canvases[type].width / 2,
+                            y: this.canvases[type].height / 2,
+                            waitTime: 0, // For CTRW
+                            element: null
+                        });
+                    }
+                });
+
+                this.clearTrails();
+                this.render();
+                this.updateStats();
+                this.drawMSDChart();
+            }
+
+            clearTrails() {
+                Object.values(this.canvases).forEach(canvas => {
+                    canvas.ctx.fillStyle = 'rgba(10, 10, 20, 1)';
+                    canvas.ctx.fillRect(0, 0, canvas.width, canvas.height);
+                });
+            }
+
+            toggle() {
+                this.isRunning = !this.isRunning;
+                document.getElementById('startBtn').textContent = this.isRunning ? 'Pause' : 'Resume';
+                if (this.isRunning) {
+                    this.animate();
+                }
+            }
+
+            step() {
+                const speed = parseInt(document.getElementById('animSpeed').value);
+                const dt = 0.1 * speed;
+                this.time += dt;
+
+                // CTRW Subdiffusion (α = 0.6)
+                this.particles.ctrw.forEach(p => {
+                    if (p.waitTime <= 0) {
+                        // Draw new waiting time from Pareto
+                        p.waitTime = samplePareto(0.6, 1.0);
+                        
+                        // Make a jump
+                        const angle = Math.random() * 2 * Math.PI;
+                        const jumpSize = 5 * (Math.random() + 0.5); // Gaussian-ish
+                        p.x += Math.cos(angle) * jumpSize;
+                        p.y += Math.sin(angle) * jumpSize;
+                    }
+                    p.waitTime -= dt;
+                });
+
+                // Normal Diffusion (α = 1.0)
+                this.particles.normal.forEach(p => {
+                    const angle = Math.random() * 2 * Math.PI;
+                    const stepSize = 2.5 * Math.sqrt(dt);
+                    p.x += Math.cos(angle) * stepSize;
+                    p.y += Math.sin(angle) * stepSize;
+                });
+
+                // Lévy Flight Superdiffusion (α = 1.6)
+                this.particles.levy.forEach(p => {
+                    const angle = Math.random() * 2 * Math.PI;
+                    let jumpSize = Math.abs(sampleLevy(0.8, 0.0, 1.0)); // α=0.8 for Lévy (μ=1.6 relates to MSD exponent)
+                    jumpSize = Math.min(jumpSize, 50); // Truncate extreme jumps for visualization
+                    p.x += Math.cos(angle) * jumpSize;
+                    p.y += Math.sin(angle) * jumpSize;
+                });
+
+                this.calculateMSD();
+            }
+
+            calculateMSD() {
+                ['ctrw', 'normal', 'levy'].forEach(type => {
+                    const centerX = this.canvases[type].width / 2;
+                    const centerY = this.canvases[type].height / 2;
+                    
+                    let sumSqDist = 0;
+                    this.particles[type].forEach(p => {
+                        const dx = p.x - centerX;
+                        const dy = p.y - centerY;
+                        sumSqDist += dx * dx + dy * dy;
+                    });
+                    
+                    const msd = sumSqDist / this.particles[type].length;
+                    this.msdHistory[type].push(msd);
+                });
+                
+                this.timeHistory.push(this.time);
+            }
+
+            render() {
+                Object.keys(this.canvases).forEach(type => {
+                    const canvas = this.canvases[type];
+                    const ctx = canvas.ctx;
+                    
+                    // Fade effect for smooth trails (controlled by trail intensity)
+                    // Lower fade = longer trails
+                    const fadeAmount = 0.01 + (0.08 - 0.01) * (1 - this.trailIntensity / 10);
+                    ctx.fillStyle = `rgba(10, 10, 20, ${fadeAmount})`;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Store previous position for line drawing
+                    this.particles[type].forEach((p, idx) => {
+                        if (!p.prevX) {
+                            p.prevX = p.x;
+                            p.prevY = p.y;
+                        }
+                        
+                        // Draw connecting line from previous position
+                        ctx.strokeStyle = canvas.color;
+                        ctx.lineWidth = 2;
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = canvas.color;
+                        ctx.beginPath();
+                        ctx.moveTo(p.prevX, p.prevY);
+                        ctx.lineTo(p.x, p.y);
+                        ctx.stroke();
+                        ctx.shadowBlur = 0;
+                        
+                        // Trail glow - larger radius for more visible trails
+                        const glowRadius = 15 + this.trailIntensity * 1.5;
+                        const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowRadius);
+                        const opacity = Math.floor(40 + this.trailIntensity * 6).toString(16).padStart(2, '0');
+                        gradient.addColorStop(0, canvas.color + opacity);
+                        gradient.addColorStop(0.5, canvas.color + '15');
+                        gradient.addColorStop(1, 'transparent');
+                        ctx.fillStyle = gradient;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, glowRadius, 0, 2 * Math.PI);
+                        ctx.fill();
+                        
+                        // Core particle with glow
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = canvas.color;
+                        ctx.fillStyle = canvas.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 3.5, 0, 2 * Math.PI);
+                        ctx.fill();
+                        
+                        // Inner bright core
+                        ctx.shadowBlur = 10;
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 1.5, 0, 2 * Math.PI);
+                        ctx.fill();
+                        
+                        ctx.shadowBlur = 0;
+                        
+                        // Update previous position
+                        p.prevX = p.x;
+                        p.prevY = p.y;
+                    });
+                });
+            }
+
+            updateStats() {
+                ['ctrw', 'normal', 'levy'].forEach(type => {
+                    const centerX = this.canvases[type].width / 2;
+                    const centerY = this.canvases[type].height / 2;
+                    
+                    let sumSqDist = 0;
+                    let sumDist = 0;
+                    
+                    this.particles[type].forEach(p => {
+                        const dx = p.x - centerX;
+                        const dy = p.y - centerY;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        sumSqDist += dx * dx + dy * dy;
+                        sumDist += dist;
+                    });
+                    
+                    const msd = sumSqDist / this.particles[type].length;
+                    const meanDist = sumDist / this.particles[type].length;
+                    
+                    document.getElementById(`${type}-msd`).textContent = msd.toFixed(2);
+                    document.getElementById(`${type}-mean`).textContent = meanDist.toFixed(2);
+                    document.getElementById(`${type}-time`).textContent = this.time.toFixed(1) + 's';
+                });
+            }
+
+            drawMSDChart() {
+                const ctx = this.msdCtx;
+                const width = this.msdCanvas.width;
+                const height = this.msdCanvas.height;
+                
+                // Clear with dark gradient
+                const bgGradient = ctx.createRadialGradient(width/2, height/2, 0, width/2, height/2, width/2);
+                bgGradient.addColorStop(0, 'rgba(10, 10, 20, 0.95)');
+                bgGradient.addColorStop(1, 'rgba(5, 5, 10, 0.98)');
+                ctx.fillStyle = bgGradient;
+                ctx.fillRect(0, 0, width, height);
+                
+                if (this.timeHistory.length < 2) return;
+                
+                // Prepare data (log-log)
+                const margin = { left: 70, right: 30, top: 30, bottom: 60 };
+                const plotWidth = width - margin.left - margin.right;
+                const plotHeight = height - margin.top - margin.bottom;
+                
+                // Find ranges
+                const validTimes = this.timeHistory.filter(t => t > 0);
+                if (validTimes.length === 0) return;
+                
+                const logTimeMin = Math.log10(Math.max(validTimes[0], 0.1));
+                const logTimeMax = Math.log10(validTimes[validTimes.length - 1]);
+                
+                let logMsdMin = Infinity;
+                let logMsdMax = -Infinity;
+                
+                ['ctrw', 'normal', 'levy'].forEach(type => {
+                    this.msdHistory[type].forEach(msd => {
+                        if (msd > 0) {
+                            const logMsd = Math.log10(msd);
+                            logMsdMin = Math.min(logMsdMin, logMsd);
+                            logMsdMax = Math.max(logMsdMax, logMsd);
+                        }
+                    });
+                });
+                
+                if (!isFinite(logMsdMin) || !isFinite(logMsdMax)) return;
+                
+                // Add padding
+                const logMsdRange = logMsdMax - logMsdMin;
+                logMsdMin -= logMsdRange * 0.1;
+                logMsdMax += logMsdRange * 0.1;
+                
+                // Draw grid
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= 5; i++) {
+                    const y = margin.top + (plotHeight / 5) * i;
+                    ctx.beginPath();
+                    ctx.moveTo(margin.left, y);
+                    ctx.lineTo(width - margin.right, y);
+                    ctx.stroke();
+                    
+                    const x = margin.left + (plotWidth / 5) * i;
+                    ctx.beginPath();
+                    ctx.moveTo(x, margin.top);
+                    ctx.lineTo(x, height - margin.bottom);
+                    ctx.stroke();
+                }
+                
+                // Draw axes
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(margin.left, margin.top);
+                ctx.lineTo(margin.left, height - margin.bottom);
+                ctx.lineTo(width - margin.right, height - margin.bottom);
+                ctx.stroke();
+                
+                // Labels
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.font = '13px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('log₁₀(time)', width / 2, height - 20);
+                
+                ctx.save();
+                ctx.translate(20, height / 2);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText('log₁₀(MSD)', 0, 0);
+                ctx.restore();
+                
+                // Plot data with glow
+                const colors = { ctrw: '#e74c3c', normal: '#3498db', levy: '#2ecc71' };
+                
+                ['ctrw', 'normal', 'levy'].forEach(type => {
+                    // Glow effect
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = colors[type];
+                    ctx.strokeStyle = colors[type];
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    
+                    let firstPoint = true;
+                    for (let i = 0; i < this.timeHistory.length; i++) {
+                        const t = this.timeHistory[i];
+                        const msd = this.msdHistory[type][i];
+                        
+                        if (t > 0 && msd > 0) {
+                            const logT = Math.log10(t);
+                            const logMsd = Math.log10(msd);
+                            
+                            const x = margin.left + ((logT - logTimeMin) / (logTimeMax - logTimeMin)) * plotWidth;
+                            const y = height - margin.bottom - ((logMsd - logMsdMin) / (logMsdMax - logMsdMin)) * plotHeight;
+                            
+                            if (firstPoint) {
+                                ctx.moveTo(x, y);
+                                firstPoint = false;
+                            } else {
+                                ctx.lineTo(x, y);
+                            }
+                        }
+                    }
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                });
+            }
+
+            animate() {
+                if (!this.isRunning) return;
+                
+                this.step();
+                this.render();
+                this.updateStats();
+                
+                // Update MSD chart every 10 frames
+                if (this.timeHistory.length % 10 === 0) {
+                    this.drawMSDChart();
+                }
+                
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Initialize
+        const simulation = new AnomalousDiffusion();
+    </script>
+</body>
+</html>
